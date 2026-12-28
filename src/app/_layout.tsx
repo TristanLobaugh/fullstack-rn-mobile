@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack } from "expo-router";
 
 export default function RootLayout() {
   return (
@@ -6,8 +6,14 @@ export default function RootLayout() {
       <Stack.Screen
         name="index"
         options={{
-          title: 'My Projects',
+          title: "My Projects",
           headerLargeTitle: true,
+        }}
+      />
+      <Stack.Screen
+        name="projects/[id]"
+        options={{
+          title: "Project Details",
         }}
       />
     </Stack>

@@ -1,8 +1,11 @@
-import { FlatList, StyleSheet, View } from 'react-native';
-import { ProjectCard } from '../components/ProjectCard';
-import { MOCK_PROJECTS } from '../data/mockProjects';
+import { FlatList, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { ProjectCard } from "../components/ProjectCard";
+import { MOCK_PROJECTS } from "../data/mockProjects";
 
 export default function IndexScreen() {
+  const router = useRouter();
+
   return (
     <View style={styles.container}>
       <FlatList
@@ -13,7 +16,12 @@ export default function IndexScreen() {
         renderItem={({ item }) => (
           <ProjectCard
             project={item}
-            onPress={(project) => console.log('Tapped:', project.title)}
+            onPress={(project) =>
+              router.push({
+                pathname: "/projects/[id]",
+                params: { id: project.id },
+              })
+            }
           />
         )}
       />
@@ -24,7 +32,7 @@ export default function IndexScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: "#F8FAFC",
   },
   listContent: {
     padding: 16,
