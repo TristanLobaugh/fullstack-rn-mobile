@@ -1,13 +1,11 @@
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { MOCK_PROJECTS } from "../../data/mockProjects";
-import type { Project } from "../../types/project";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { useProjects } from "../../context/ProjectsContext";
 
-export default function ProjectDetailScreen() {
+export const ProjectDetailScreen = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const initialProject = MOCK_PROJECTS.find((p) => p.id === id);
-  const [project, setProject] = useState<Project | undefined>(initialProject);
+  const { projects, toggleStep, toggleMaterial } = useProjects();
+  const project = projects.find((p) => p.id === id);
 
   if (!project) {
     return (
@@ -16,32 +14,6 @@ export default function ProjectDetailScreen() {
       </View>
     );
   }
-
-  const toggleStep = (stepId: string) => {
-    setProject((prev) =>
-      prev
-        ? {
-            ...prev,
-            steps: prev.steps.map((s) =>
-              s.id === stepId ? { ...s, completed: !s.completed } : s,
-            ),
-          }
-        : prev,
-    );
-  };
-
-  const toggleMaterial = (materialId: string) => {
-    setProject((prev) =>
-      prev
-        ? {
-            ...prev,
-            materials: prev.materials.map((m) =>
-              m.id === materialId ? { ...m, purchased: !m.purchased } : m,
-            ),
-          }
-        : prev,
-    );
-  };
 
   return (
     <ScrollView
@@ -56,7 +28,7 @@ export default function ProjectDetailScreen() {
       {project.steps.map((step) => (
         <Pressable
           key={step.id}
-          onPress={() => toggleStep(step.id)}
+          onPress={() => toggleStep(project.id, step.id)}
           style={styles.row}
         >
           <Text style={[styles.rowText, step.completed && styles.doneText]}>
@@ -68,7 +40,7 @@ export default function ProjectDetailScreen() {
       {project.materials.map((item) => (
         <Pressable
           key={item.id}
-          onPress={() => toggleMaterial(item.id)}
+          onPress={() => toggleMaterial(project.id, item.id)}
           style={styles.row}
         >
           <Text style={[styles.rowText, item.purchased && styles.doneText]}>
@@ -81,7 +53,7 @@ export default function ProjectDetailScreen() {
       ))}
     </ScrollView>
   );
-}
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -129,3 +101,5 @@ const styles = StyleSheet.create({
     color: "#64748B",
   },
 });
+
+export default ProjectDetailScreen;

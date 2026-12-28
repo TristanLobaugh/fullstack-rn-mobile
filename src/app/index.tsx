@@ -1,15 +1,16 @@
 import { FlatList, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ProjectCard } from "../components/ProjectCard";
-import { MOCK_PROJECTS } from "../data/mockProjects";
+import { useProjects } from "../context/ProjectsContext";
 
-export default function IndexScreen() {
+const IndexScreen = () => {
   const router = useRouter();
+  const { projects } = useProjects();
 
   return (
     <View style={styles.container}>
       <FlatList
-        data={MOCK_PROJECTS}
+        data={projects}
         keyExtractor={(item) => item.id}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.listContent}
@@ -27,7 +28,7 @@ export default function IndexScreen() {
       />
     </View>
   );
-}
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -38,3 +39,5 @@ const styles = StyleSheet.create({
     padding: 16,
   },
 });
+
+export default IndexScreen;
