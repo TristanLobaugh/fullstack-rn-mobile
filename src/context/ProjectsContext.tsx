@@ -6,7 +6,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createProjectRequest, fetchProjectsRequest } from "../api/projects";
+import {
+  createProjectRequest,
+  deleteProjectRequest,
+  fetchProjectsRequest,
+  updateProjectRequest,
+} from "../api/projects";
 import { useAuth } from "./AuthContext";
 import type { Project, ProjectStatus } from "../types/project";
 
@@ -18,14 +23,27 @@ export interface NewProjectInput {
   materials: { name: string; quantity: number; estimatedCost?: number }[];
 }
 
+export interface UpdateProjectInput {
+  title?: string;
+  room?: string;
+  status?: ProjectStatus;
+  steps?: Project["steps"];
+  materials?: Project["materials"];
+}
+
 interface ProjectsContextValue {
   projects: Project[];
   isLoading: boolean;
   error: string | null;
   refreshProjects: () => Promise<void>;
   addProject: (input: NewProjectInput) => Promise<void>;
-  toggleStep: (projectId: string, stepId: string) => void;
-  toggleMaterial: (projectId: string, materialId: string) => void;
+  toggleStep: (projectId: string, stepId: string) => Promise<void>;
+  toggleMaterial: (projectId: string, materialId: string) => Promise<void>;
+  updateProjectStatus: (
+    projectId: string,
+    status: ProjectStatus,
+  ) => Promise<void>;
+  deleteProject: (projectId: string) => Promise<void>;
 }
 
 const ProjectsContext = createContext<ProjectsContextValue | undefined>(
@@ -67,34 +85,93 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     setProjects((prev) => [created, ...prev]);
   };
 
-  const toggleStep = (projectId: string, stepId: string) => {
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === projectId
-          ? {
-              ...p,
-              steps: p.steps.map((s) =>
-                s.id === stepId ? { ...s, completed: !s.completed } : s,
-              ),
-            }
-          : p,
-      ),
+  const toggleStep = async (
+    projectId: string,
+    stepId: string,
+  ): Promise<void> => {
+    if (!token) return;
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    const updatedSteps = current.steps.map((s) =>
+      s.id === stepId ? { ...s, completed: !s.completed } : s,
     );
+
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, steps: updatedSteps } : p)),
+    );
+
+    try {
+      const saved = await updateProjectRequest(token, projectId, {
+        steps: updatedSteps,
+      });
+      setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+    } catch (err) {
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? current : p)),
+      );
+      throw err;
+    }
   };
 
-  const toggleMaterial = (projectId: string, materialId: string) => {
+  const toggleMaterial = async (
+    projectId: string,
+    materialId: string,
+  ): Promise<void> => {
+    if (!token) return;
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    const updatedMaterials = current.materials.map((m) =>
+      m.id === materialId ? { ...m, purchased: !m.purchased } : m,
+    );
+
     setProjects((prev) =>
       prev.map((p) =>
-        p.id === projectId
-          ? {
-              ...p,
-              materials: p.materials.map((m) =>
-                m.id === materialId ? { ...m, purchased: !m.purchased } : m,
-              ),
-            }
-          : p,
+        p.id === projectId ? { ...p, materials: updatedMaterials } : p,
       ),
     );
+
+    try {
+      const saved = await updateProjectRequest(token, projectId, {
+        materials: updatedMaterials,
+      });
+      setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+    } catch (err) {
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? current : p)),
+      );
+      throw err;
+    }
+  };
+
+  const updateProjectStatus = async (
+    projectId: string,
+    status: ProjectStatus,
+  ): Promise<void> => {
+    if (!token) return;
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, status } : p)),
+    );
+
+    try {
+      const saved = await updateProjectRequest(token, projectId, { status });
+      setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+    } catch (err) {
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? current : p)),
+      );
+      throw err;
+    }
+  };
+
+  const deleteProject = async (projectId: string): Promise<void> => {
+    if (!token) return;
+    await deleteProjectRequest(token, projectId);
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
   };
 
   return (
@@ -107,6 +184,8 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         addProject,
         toggleStep,
         toggleMaterial,
+        updateProjectStatus,
+        deleteProject,
       }}
     >
       {children}

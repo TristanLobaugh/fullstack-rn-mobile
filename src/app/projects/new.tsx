@@ -12,13 +12,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useProjects } from "../../context/ProjectsContext";
-import type { ProjectStatus } from "../../types/project";
-
-const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
-  { value: "planned", label: "Planned" },
-  { value: "in_progress", label: "In Progress" },
-  { value: "completed", label: "Completed" },
-];
+import { STATUS_OPTIONS, type ProjectStatus } from "../../types/project";
 
 interface FormState {
   title: string;

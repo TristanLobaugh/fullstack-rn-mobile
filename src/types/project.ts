@@ -14,6 +14,12 @@ export interface Material {
 
 export type ProjectStatus = "planned" | "in_progress" | "completed";
 
+export const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
+  { value: "planned", label: "Planned" },
+  { value: "in_progress", label: "In Progress" },
+  { value: "completed", label: "Completed" },
+];
+
 export interface Project {
   id: string;
   title: string;
