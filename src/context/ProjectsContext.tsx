@@ -1,5 +1,13 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { MOCK_PROJECTS } from "../data/mockProjects";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { createProjectRequest, fetchProjectsRequest } from "../api/projects";
+import { useAuth } from "./AuthContext";
 import type { Project, ProjectStatus } from "../types/project";
 
 export interface NewProjectInput {
@@ -12,7 +20,10 @@ export interface NewProjectInput {
 
 interface ProjectsContextValue {
   projects: Project[];
-  addProject: (input: NewProjectInput) => void;
+  isLoading: boolean;
+  error: string | null;
+  refreshProjects: () => Promise<void>;
+  addProject: (input: NewProjectInput) => Promise<void>;
   toggleStep: (projectId: string, stepId: string) => void;
   toggleMaterial: (projectId: string, materialId: string) => void;
 }
@@ -22,29 +33,38 @@ const ProjectsContext = createContext<ProjectsContextValue | undefined>(
 );
 
 export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
-  const [projects, setProjects] = useState<Project[]>(MOCK_PROJECTS);
+  const { token } = useAuth();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const addProject = (input: NewProjectInput) => {
-    const newProject: Project = {
-      id: String(Date.now()),
-      title: input.title,
-      room: input.room,
-      status: input.status,
-      steps: input.steps.map((s, idx) => ({
-        id: `s-${Date.now()}-${idx}`,
-        title: s.title,
-        completed: false,
-      })),
-      materials: input.materials.map((m, idx) => ({
-        id: `m-${Date.now()}-${idx}`,
-        name: m.name,
-        quantity: m.quantity,
-        estimatedCost: m.estimatedCost,
-        purchased: false,
-      })),
-      createdAt: new Date().toISOString(),
-    };
-    setProjects((prev) => [newProject, ...prev]);
+  const refreshProjects = useCallback(async () => {
+    if (!token) {
+      setProjects([]);
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await fetchProjectsRequest(token);
+      setProjects(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load projects");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    refreshProjects();
+  }, [refreshProjects]);
+
+  const addProject = async (input: NewProjectInput): Promise<void> => {
+    if (!token) {
+      throw new Error("You must be signed in to create a project");
+    }
+    const created = await createProjectRequest(token, input);
+    setProjects((prev) => [created, ...prev]);
   };
 
   const toggleStep = (projectId: string, stepId: string) => {
@@ -79,7 +99,15 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <ProjectsContext.Provider
-      value={{ projects, addProject, toggleStep, toggleMaterial }}
+      value={{
+        projects,
+        isLoading,
+        error,
+        refreshProjects,
+        addProject,
+        toggleStep,
+        toggleMaterial,
+      }}
     >
       {children}
     </ProjectsContext.Provider>

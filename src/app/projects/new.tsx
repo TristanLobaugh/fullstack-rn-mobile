@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -44,6 +45,7 @@ const NewProjectScreen = () => {
   const { addProject } = useProjects();
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const updateField = <K extends keyof FormState>(
     key: K,
@@ -52,7 +54,7 @@ const NewProjectScreen = () => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     const trimmedTitle = form.title.trim();
     if (!trimmedTitle) {
       setError("Project title is required.");
@@ -70,22 +72,29 @@ const NewProjectScreen = () => {
     }
 
     setError(null);
-    addProject({
-      title: trimmedTitle,
-      room: form.room.trim() || undefined,
-      status: form.status,
-      steps: form.stepTitle.trim() ? [{ title: form.stepTitle.trim() }] : [],
-      materials: form.materialName.trim()
-        ? [
-            {
-              name: form.materialName.trim(),
-              quantity: parsedQty,
-              estimatedCost: parsedCost,
-            },
-          ]
-        : [],
-    });
-    router.back();
+    setSubmitting(true);
+    try {
+      await addProject({
+        title: trimmedTitle,
+        room: form.room.trim() || undefined,
+        status: form.status,
+        steps: form.stepTitle.trim() ? [{ title: form.stepTitle.trim() }] : [],
+        materials: form.materialName.trim()
+          ? [
+              {
+                name: form.materialName.trim(),
+                quantity: parsedQty,
+                estimatedCost: parsedCost,
+              },
+            ]
+          : [],
+      });
+      router.back();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create project");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -173,8 +182,16 @@ const NewProjectScreen = () => {
           />
         </View>
 
-        <Pressable onPress={handleCreate} style={styles.submitBtn}>
-          <Text style={styles.submitText}>Create Project</Text>
+        <Pressable
+          onPress={handleCreate}
+          disabled={submitting}
+          style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
+        >
+          {submitting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.submitText}>Create Project</Text>
+          )}
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
