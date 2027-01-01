@@ -27,8 +27,18 @@ export interface UpdateProjectInput {
   title?: string;
   room?: string;
   status?: ProjectStatus;
-  steps?: Project["steps"];
-  materials?: Project["materials"];
+  steps?: (Omit<Project["steps"][number], "id"> & { id?: string })[];
+  materials?: (Omit<Project["materials"][number], "id"> & { id?: string })[];
+}
+
+export interface NewStepInput {
+  title: string;
+}
+
+export interface NewMaterialInput {
+  name: string;
+  quantity: number;
+  estimatedCost?: number;
 }
 
 interface ProjectsContextValue {
@@ -37,6 +47,19 @@ interface ProjectsContextValue {
   error: string | null;
   refreshProjects: () => Promise<void>;
   addProject: (input: NewProjectInput) => Promise<void>;
+  addStep: (projectId: string, input: NewStepInput) => Promise<void>;
+  addMaterial: (projectId: string, input: NewMaterialInput) => Promise<void>;
+  deleteStep: (projectId: string, stepId: string) => Promise<void>;
+  deleteMaterial: (projectId: string, materialId: string) => Promise<void>;
+  updateMaterialCost: (
+    projectId: string,
+    materialId: string,
+    estimatedCost: number | undefined,
+  ) => Promise<void>;
+  updateProjectDetails: (
+    projectId: string,
+    details: { title: string; room?: string },
+  ) => Promise<void>;
   toggleStep: (projectId: string, stepId: string) => Promise<void>;
   toggleMaterial: (projectId: string, materialId: string) => Promise<void>;
   updateProjectStatus: (
@@ -83,6 +106,101 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
     }
     const created = await createProjectRequest(token, input);
     setProjects((prev) => [created, ...prev]);
+  };
+
+  const addStep = async (
+    projectId: string,
+    input: NewStepInput,
+  ): Promise<void> => {
+    if (!token) throw new Error("You must be signed in to add a step");
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    const updatedSteps = [
+      ...current.steps,
+      { title: input.title, completed: false },
+    ];
+    const saved = await updateProjectRequest(token, projectId, {
+      steps: updatedSteps,
+    });
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+  };
+
+  const addMaterial = async (
+    projectId: string,
+    input: NewMaterialInput,
+  ): Promise<void> => {
+    if (!token) throw new Error("You must be signed in to add a material");
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    const updatedMaterials = [
+      ...current.materials,
+      { ...input, purchased: false },
+    ];
+    const saved = await updateProjectRequest(token, projectId, {
+      materials: updatedMaterials,
+    });
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+  };
+
+  const deleteStep = async (
+    projectId: string,
+    stepId: string,
+  ): Promise<void> => {
+    if (!token) return;
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    const updatedSteps = current.steps.filter((s) => s.id !== stepId);
+    const saved = await updateProjectRequest(token, projectId, {
+      steps: updatedSteps,
+    });
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+  };
+
+  const deleteMaterial = async (
+    projectId: string,
+    materialId: string,
+  ): Promise<void> => {
+    if (!token) return;
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    const updatedMaterials = current.materials.filter(
+      (m) => m.id !== materialId,
+    );
+    const saved = await updateProjectRequest(token, projectId, {
+      materials: updatedMaterials,
+    });
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+  };
+
+  const updateMaterialCost = async (
+    projectId: string,
+    materialId: string,
+    estimatedCost: number | undefined,
+  ): Promise<void> => {
+    if (!token) return;
+    const current = projects.find((p) => p.id === projectId);
+    if (!current) return;
+
+    const updatedMaterials = current.materials.map((m) =>
+      m.id === materialId ? { ...m, estimatedCost } : m,
+    );
+    const saved = await updateProjectRequest(token, projectId, {
+      materials: updatedMaterials,
+    });
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
+  };
+
+  const updateProjectDetails = async (
+    projectId: string,
+    details: { title: string; room?: string },
+  ): Promise<void> => {
+    if (!token) return;
+    const saved = await updateProjectRequest(token, projectId, details);
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? saved : p)));
   };
 
   const toggleStep = async (
@@ -182,6 +300,12 @@ export const ProjectsProvider = ({ children }: { children: ReactNode }) => {
         error,
         refreshProjects,
         addProject,
+        addStep,
+        addMaterial,
+        deleteStep,
+        deleteMaterial,
+        updateMaterialCost,
+        updateProjectDetails,
         toggleStep,
         toggleMaterial,
         updateProjectStatus,
